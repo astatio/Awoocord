@@ -222,8 +222,10 @@ internal class VoiceSession(
             val name = c.optString("name")
             when {
                 c.optString("type") == "audio" -> {
-                    if (name.equals("opus", true)) ssrcs.opusPt = c.optInt("payload_type", 120)
-                    kept.put(c)
+                    if (name.equals("opus", true)) {
+                        ssrcs.opusPt = c.optInt("payload_type", 120)
+                        kept.put(c)
+                    }
                 }
                 name.equals("VP8", true) -> {
                     ssrcs.vp8Pt = c.optInt("payload_type", -1)
