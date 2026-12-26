@@ -57,10 +57,43 @@ class VoiceSessionTest {
             .put("codecs", codecs))
         val d = session.rewriteOutgoing(VoiceSession.OP_SELECT_PROTOCOL, msg).getJSONObject("d")
         assertEquals(TransportCipher.AES256_GCM, d.getJSONObject("data").getString("mode"))
-        val names = (0 until d.getJSONArray("codecs").length()).map { d.getJSONArray("codecs").getJSONObject(it).getString("name") }
+        val keptCodecs = d.getJSONArray("codecs")
+        val names = (0 until keptCodecs.length()).map { keptCodecs.getJSONObject(it).getString("name") }
         assertEquals(listOf("opus", "VP8"), names)
         assertEquals(105, session.ssrcs.vp8Pt)
         assertEquals(106, session.ssrcs.vp8RtxPt)
+
+        val opus = keptCodecs.getJSONObject(0)
+        assertEquals(1000, opus.getInt("priority"))
+        val params = opus.getJSONObject("params")
+        assertEquals(128000, params.getInt("maxaveragebitrate"))
+        assertEquals(48000, params.getInt("maxplaybackrate"))
+        assertEquals(1, params.getInt("stereo"))
+        assertEquals(1, params.getInt("useinbandfec"))
+        assertEquals(0, params.getInt("usedtx"))
+        assertEquals(0, params.getInt("cbr"))
+        assertEquals(10, params.getInt("minptime"))
+        assertEquals(60, params.getInt("maxptime"))
+    }
+
+    @Test
+    fun opusHqParamsMergeWithExisting() {
+        val codecs = JSONArray()
+            .put(JSONObject().put("name", "opus").put("type", "audio").put("priority", 500).put("payload_type", 111)
+                .put("params", JSONObject().put("maxaveragebitrate", 32000).put("usedtx", 1).put("custom", "keep")))
+        val msg = JSONObject().put("op", 1).put("d", JSONObject().put("protocol", "udp")
+            .put("data", JSONObject().put("address", "5.6.7.8").put("port", 1).put("mode", "xsalsa20_poly1305_lite_rtpsize"))
+            .put("codecs", codecs))
+        val d = session.rewriteOutgoing(VoiceSession.OP_SELECT_PROTOCOL, msg).getJSONObject("d")
+        val opus = d.getJSONArray("codecs").getJSONObject(0)
+        assertEquals(1000, opus.getInt("priority"))
+        assertEquals(111, session.ssrcs.opusPt)
+        val params = opus.getJSONObject("params")
+        assertEquals(128000, params.getInt("maxaveragebitrate")) // overridden
+        assertEquals(0, params.getInt("usedtx")) // overridden
+        assertEquals("keep", params.getString("custom")) // preserved
+        assertEquals(1, params.getInt("stereo")) // added
+        assertEquals(1, params.getInt("useinbandfec")) // added
     }
 
     @Test
