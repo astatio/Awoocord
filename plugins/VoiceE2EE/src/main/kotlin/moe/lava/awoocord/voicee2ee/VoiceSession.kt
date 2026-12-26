@@ -213,6 +213,11 @@ internal class VoiceSession(
     /**
      * Offer only Opus and VP8 (+ its RTX). DAVE needs codec-aware handling of each video codec, and the relay
      * implements VP8; the SFU doesn't transcode, so the call then uses VP8 for everyone.
+     *
+     * The Opus entry is additionally stamped with high-quality encoding parameters: Discord 126.21's engine
+     * predates DAVE and can offer Opus with suboptimal defaults (low bitrate, DTX on, no FEC), which degrades
+     * outgoing audio even when Opus is the only codec offered. Pinning these here mirrors what current
+     * official clients negotiate.
      */
     private fun restrictCodecs(d: JSONObject) {
         val codecs = d.optJSONArray("codecs") ?: return
@@ -224,7 +229,7 @@ internal class VoiceSession(
                 c.optString("type") == "audio" -> {
                     if (name.equals("opus", true)) {
                         ssrcs.opusPt = c.optInt("payload_type", 120)
-                        kept.put(c)
+                        kept.put(c.applyOpusHqParams())
                     }
                 }
                 name.equals("VP8", true) -> {
@@ -235,7 +240,27 @@ internal class VoiceSession(
             }
         }
         d.put("codecs", kept)
-        log("codecs offered: opus pt ${ssrcs.opusPt}, VP8 pt ${ssrcs.vp8Pt} rtx ${ssrcs.vp8RtxPt}")
+        log("codecs offered: opus pt ${ssrcs.opusPt} (HQ params: 128kbps/48kHz/stereo/FEC/no-DTX), VP8 pt ${ssrcs.vp8Pt} rtx ${ssrcs.vp8RtxPt}")
+    }
+
+    /**
+     * Stamps an Opus codec offer with high-quality encoding parameters. The old engine's defaults can select
+     * narrowband/low-bitrate modes; these values match what current Discord clients negotiate for fullband
+     * 48 kHz stereo Opus with in-band FEC and no DTX.
+     */
+    private fun JSONObject.applyOpusHqParams(): JSONObject {
+        put("priority", 1000)
+        val params = optJSONObject("params") ?: JSONObject()
+        params.put("maxaveragebitrate", 128000)
+        params.put("maxplaybackrate", 48000)
+        params.put("stereo", 1)
+        params.put("useinbandfec", 1)
+        params.put("usedtx", 0)
+        params.put("cbr", 0)
+        params.put("minptime", 10)
+        params.put("maxptime", 60)
+        put("params", params)
+        return this
     }
 
     // endregion

@@ -1,4 +1,4 @@
-version = "0.1.2"
+version = "0.1.3"
 description = "End-to-end encrypted (DAVE) voice and video, so calls work again now that Discord requires it"
 
 android {
@@ -12,6 +12,9 @@ aliucord {
     author("astatio", hyperlink = false)
 
     changelog.set("""
+        # 0.1.3
+        * Stamp the Opus codec offer with high-quality encoding parameters (128 kbps max bitrate, 48 kHz fullband, stereo, in-band FEC, DTX off). Discord 126.21's engine can otherwise negotiate suboptimal Opus defaults that degrade outgoing audio quality even when Opus is the only codec offered.
+
         # 0.1.2
         * Offer only Opus for audio (previously all of the engine's audio codecs were kept, so the server could pick a lower-quality narrowband codec like PCMU/PCMA)
 
